@@ -1,0 +1,1056 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cinn — See It On Your Counter</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-green: #4a7a5e;
+            --dark-green: #3d6a52;
+            --white: #FFFFFF;
+            --warning-red: #FF6B6B;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+        html, body {
+            background-color: var(--bg-green);
+            color: var(--white);
+            font-family: "ITC Franklin Gothic LT", "Oswald", "Franklin Gothic Medium", Arial, sans-serif;
+            font-weight: 400;
+            min-height: 100vh;
+            transition: background-color 0.5s ease;
+        }
+        .app-container {
+            max-width: 420px;
+            margin: 0 auto;
+            padding: 20px 16px 40px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* ===== Demo chrome ===== */
+        .demo-header { text-align: center; margin-bottom: 18px; animation: fadeIn 0.4s; }
+        .demo-chip {
+            display: inline-block;
+            font-size: 0.6rem;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.18em;
+            padding: 4px 10px;
+            border-radius: 999px;
+            border: 1px solid var(--white);
+            margin-bottom: 10px;
+        }
+        .demo-header h1 {
+            font-size: clamp(1.5rem, 6vw, 2rem);
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            line-height: 1.1;
+        }
+        .demo-header p {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.12em;
+            opacity: 0.85;
+            margin-top: 6px;
+        }
+        .annotation {
+            background: var(--white);
+            color: var(--dark-green);
+            font-size: 0.62rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            line-height: 1.45;
+            padding: 8px 12px;
+            border-radius: 6px;
+            text-align: center;
+            animation: fadeIn 0.4s;
+        }
+        .back-row {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 14px;
+            animation: fadeIn 0.4s;
+        }
+        .back-btn {
+            flex: 1;
+            background: transparent;
+            border: 1px solid var(--white);
+            color: var(--white);
+            font-family: inherit;
+            font-size: 0.62rem;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            padding: 8px 6px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+        .back-btn:active { background: rgba(255,255,255,0.15); }
+
+        /* ===== State machine ===== */
+        .state { display: none; flex-direction: column; flex: 1; animation: fadeIn 0.4s; }
+        .state.active { display: flex; }
+
+        /* ===== Setup screen ===== */
+        .setup-label {
+            font-size: 0.65rem;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.16em;
+            opacity: 0.85;
+            margin: 14px 0 8px;
+        }
+        .name-input {
+            width: 100%;
+            background: transparent;
+            border: 2px solid var(--white);
+            border-radius: 8px;
+            color: var(--white);
+            font-family: inherit;
+            font-size: 1.05rem;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            text-align: center;
+            padding: 12px 14px;
+            outline: none;
+        }
+        .name-input::placeholder { color: rgba(255,255,255,0.5); font-size: 0.9rem; }
+        .name-input:focus { background: rgba(255,255,255,0.08); }
+        .contrast-note {
+            display: none;
+            font-size: 0.6rem;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--white);
+            background: var(--warning-red);
+            border-radius: 4px;
+            padding: 6px 10px;
+            margin-top: 8px;
+            text-align: center;
+            font-weight: 500;
+        }
+        .contrast-note.show { display: block; }
+        .colour-row { display: flex; gap: 10px; }
+        .colour-pick {
+            flex: 1;
+            background: rgba(255,255,255,0.08);
+            border: 1px solid rgba(255,255,255,0.35);
+            border-radius: 8px;
+            padding: 10px;
+            text-align: center;
+        }
+        .colour-pick label {
+            display: block;
+            font-size: 0.58rem;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.14em;
+            margin-bottom: 8px;
+            opacity: 0.85;
+        }
+        .colour-pick input[type="color"] {
+            width: 100%;
+            height: 36px;
+            border: none;
+            border-radius: 6px;
+            background: none;
+            cursor: pointer;
+            padding: 0;
+        }
+        .presets { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+        .preset-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.3);
+            border-radius: 999px;
+            color: var(--white);
+            font-family: inherit;
+            font-size: 0.58rem;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            padding: 6px 10px;
+            cursor: pointer;
+        }
+        .preset-chip .swatch { width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.6); }
+        .game-grid { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+        .game-card {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: var(--dark-green);
+            border: 2px solid var(--white);
+            border-radius: 10px;
+            padding: 14px;
+            cursor: pointer;
+            color: var(--white);
+            font-family: inherit;
+            text-align: left;
+            transition: transform 0.1s, background 0.15s;
+        }
+        .game-card:active { transform: scale(0.98); background: rgba(255,255,255,0.12); }
+        .game-card img { width: 52px; height: 52px; object-fit: contain; flex-shrink: 0; }
+        .game-card .gc-text { flex: 1; }
+        .game-card .gc-name {
+            font-size: 1rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+        }
+        .game-card .gc-hook { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.85; margin-top: 3px; line-height: 1.35; }
+        .game-card .gc-tier {
+            font-size: 0.55rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            background: var(--white);
+            color: var(--dark-green);
+            border-radius: 4px;
+            padding: 3px 7px;
+            align-self: flex-start;
+            flex-shrink: 0;
+        }
+        .setup-foot {
+            margin-top: 18px;
+            font-size: 0.6rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            opacity: 0.7;
+            text-align: center;
+            line-height: 1.6;
+        }
+
+        /* ===== Shared game styles ===== */
+        .game-title {
+            font-size: 1.6rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            text-align: center;
+        }
+        .game-sub {
+            font-size: 0.7rem;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.16em;
+            opacity: 0.85;
+            text-align: center;
+            margin: 4px 0 16px;
+        }
+        .game-area { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+
+        /* ===== Cafe banner — gallery plaque style (shown in every game) ===== */
+        .cafe-banner {
+            background: var(--dark-green);
+            border: 2px solid var(--white);
+            border-radius: 12px;
+            padding: 13px 20px 15px;
+            text-align: center;
+            margin: 0 auto 18px;
+            max-width: 340px;
+            box-shadow: 0 6px 16px rgba(0,0,0,0.22);
+            transition: background 0.5s ease;
+        }
+        .cafe-banner .cafe-banner-kicker {
+            display: block;
+            font-size: 0.56rem;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.28em;
+            opacity: 0.8;
+        }
+        .cafe-banner .cafe-banner-kicker::after {
+            content: "";
+            display: block;
+            width: 28px;
+            height: 1px;
+            background: rgba(255,255,255,0.5);
+            margin: 6px auto 7px;
+        }
+        .cafe-banner .cafe-banner-name {
+            display: block;
+            font-size: clamp(1.3rem, 7.5vw, 1.7rem);
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            line-height: 1.1;
+            overflow-wrap: break-word;
+        }
+
+        /* ===== Wheel (matches Tier-2/Spin-the-Wheel.html exactly) ===== */
+        .wheel-container { position: relative; width: 300px; height: 300px; margin: 0 auto 30px; }
+        .wheel-pointer {
+            position: absolute; top: -10px; left: 50%; transform: translateX(-50%);
+            width: 0; height: 0; z-index: 10;
+            border-left: 15px solid transparent;
+            border-right: 15px solid transparent;
+            border-top: 30px solid var(--white);
+            filter: drop-shadow(0 4px 6px rgba(0,0,0,0.3));
+        }
+        .wheel {
+            position: relative;
+            width: 100%; height: 100%;
+            background: var(--white);
+            border: 8px solid var(--white);
+            border-radius: 50%;
+            overflow: hidden;
+            box-shadow: 0 15px 30px rgba(0,0,0,0.3);
+            transition: transform 5s cubic-bezier(0.17, 0.67, 0.21, 0.99);
+        }
+        .slot {
+            position: absolute; top: 0; left: 50%; width: 50%; height: 50%;
+            transform-origin: bottom left;
+            display: flex; justify-content: center; align-items: flex-start;
+            padding-top: 15px;
+            border-left: 2px solid var(--slot-line, rgba(74, 122, 94, 0.2));
+        }
+        .slot-img-box { width: 50px; height: 60px; display: flex; align-items: center; justify-content: center; }
+        .slot-img-box img { max-width: 100%; max-height: 100%; object-fit: contain; }
+        .wheel-hub {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            width: 50px; height: 50px;
+            background: var(--bg-green);
+            border: 4px solid var(--white);
+            border-radius: 50%;
+            z-index: 5;
+        }
+        .spin-btn {
+            display: block;
+            margin: 0 auto;
+            background: var(--white);
+            color: var(--bg-green);
+            border: none;
+            border-radius: 4px;
+            font-family: inherit;
+            font-size: 1.5rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            padding: 20px 60px;
+            cursor: pointer;
+        }
+        .spin-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .spin-btn:active:not(:disabled) { transform: scale(0.98); }
+
+        /* ===== Scratch ===== */
+        .tracker {
+            display: flex; align-items: center; justify-content: center; gap: 8px;
+            background: var(--dark-green);
+            border-radius: 999px;
+            padding: 8px 16px;
+            font-size: 0.7rem;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            width: fit-content;
+            margin: 0 auto 14px;
+        }
+        .tracker img { width: 26px; height: 26px; object-fit: contain; }
+        .scratch-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            max-width: 320px;
+            margin: 0 auto;
+            width: 100%;
+        }
+        .panel { position: relative; aspect-ratio: 1/1; background: var(--white); border-radius: 8px; overflow: hidden; }
+        .panel img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; padding: 14%; transition: transform 0.3s; }
+        .panel canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; transition: opacity 0.5s; }
+
+        /* ===== Persona quiz ===== */
+        .progress-track { width: 100%; height: 6px; background: rgba(255,255,255,0.2); border-radius: 3px; margin: 10px 0 18px; overflow: hidden; }
+        .progress-fill { height: 100%; background: var(--white); border-radius: 3px; width: 0; transition: width 0.4s; }
+        .question-meta { font-size: 0.62rem; font-weight: 500; text-transform: uppercase; letter-spacing: 0.16em; opacity: 0.8; margin-bottom: 8px; }
+        .question-text { font-size: 1.15rem; font-weight: 500; line-height: 1.35; margin-bottom: 18px; min-height: 64px; }
+        .options-grid { display: flex; flex-direction: column; gap: 10px; }
+        .quiz-option {
+            width: 100%;
+            background: transparent;
+            border: 2px solid var(--white);
+            border-radius: 8px;
+            color: var(--white);
+            font-family: inherit;
+            font-size: 0.85rem;
+            font-weight: 500;
+            text-align: left;
+            padding: 14px 16px;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            line-height: 1.3;
+        }
+        .quiz-option:active, .quiz-option.selected { background: var(--white); color: var(--bg-green); }
+        .quiz-option .arrow { font-weight: 700; }
+
+        /* ===== Gate + result (shared) ===== */
+        .gate-icon { width: 110px; height: 110px; object-fit: contain; margin: 0 auto 12px; display: block; animation: fadeIn 0.4s; }
+        .gate-title { font-size: 1.5rem; font-weight: 700; text-transform: uppercase; text-align: center; letter-spacing: 0.03em; line-height: 1.15; }
+        .gate-sub { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.9; text-align: center; margin: 8px 0 16px; line-height: 1.5; }
+        .consent-row { display: flex; align-items: flex-start; gap: 10px; margin: 14px 0 16px; }
+        .consent-row input[type="checkbox"] { width: 18px; height: 18px; margin-top: 1px; accent-color: var(--white); flex-shrink: 0; }
+        .consent-row label { font-size: 0.62rem; line-height: 1.5; opacity: 0.9; }
+        .email-input {
+            width: 100%;
+            background: transparent;
+            border: 2px solid var(--white);
+            border-radius: 8px;
+            color: var(--white);
+            font-family: inherit;
+            font-size: 0.95rem;
+            padding: 13px 14px;
+            text-align: center;
+            outline: none;
+        }
+        .email-input::placeholder { color: rgba(255,255,255,0.5); text-transform: uppercase; font-size: 0.75rem; letter-spacing: 0.08em; }
+        .gate-btn {
+            display: block;
+            width: 100%;
+            margin-top: 14px;
+            background: var(--white);
+            color: var(--bg-green);
+            border: none;
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 0.9rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            padding: 14px;
+            cursor: pointer;
+        }
+        .gate-btn:disabled { opacity: 0.6; }
+        .gate-error { display: none; font-size: 0.65rem; color: var(--warning-red); text-transform: uppercase; letter-spacing: 0.06em; margin-top: 8px; text-align: center; font-weight: 500; }
+        .gate-error.show { display: block; }
+        .code-box {
+            border: 2px dashed var(--white);
+            border-radius: 10px;
+            padding: 18px;
+            text-align: center;
+            margin: 14px 0 10px;
+        }
+        .code-box .code { font-size: 1.5rem; font-weight: 700; letter-spacing: 0.12em; }
+        .code-box .expiry { font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.1em; opacity: 0.85; margin-top: 8px; }
+        .security-warning {
+            font-size: 0.6rem;
+            color: var(--warning-red);
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            text-align: center;
+            font-weight: 500;
+            line-height: 1.5;
+        }
+        .result-copy { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; text-align: center; line-height: 1.6; opacity: 0.9; }
+        .result-title { font-size: 1.4rem; font-weight: 700; text-align: center; text-transform: uppercase; margin-bottom: 6px; }
+        .result-desc { font-size: 0.78rem; text-align: center; line-height: 1.6; opacity: 0.9; margin-bottom: 8px; }
+        .gate-annotation { margin-top: 16px; }
+        .footer-annotation { margin-top: 18px; }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+
+        <!-- ============ SETUP STATE ============ -->
+        <div id="setup-state" class="state active">
+            <div class="demo-header">
+                <span class="demo-chip">Cinn — Live Demo</span>
+                <h1>See It On Your Counter</h1>
+                <p id="setup-made-for">Made for your cafe</p>
+            </div>
+
+            <div class="setup-label">1 · What's your cafe called?</div>
+            <input type="text" id="cafe-name-input" class="name-input" placeholder="TYPE YOUR CAFE'S NAME" maxlength="40" autocomplete="off">
+            <div id="contrast-note" class="contrast-note">Heads up — that light colour will flip dark text for readability on the real thing.</div>
+
+            <div class="setup-label">2 · Pick your colours</div>
+            <div class="colour-row">
+                <div class="colour-pick">
+                    <label for="primary-input">Primary</label>
+                    <input type="color" id="primary-input" value="#4a7a5e">
+                </div>
+                <div class="colour-pick">
+                    <label for="dark-input">Dark</label>
+                    <input type="color" id="dark-input" value="#3d6a52">
+                </div>
+            </div>
+            <div class="presets" id="presets">
+                <button class="preset-chip" data-primary="#4a7a5e" data-dark="#3d6a52"><span class="swatch" style="background:#4a7a5e"></span>Cinn Pistachio</button>
+                <button class="preset-chip" data-primary="#2E2A26" data-dark="#1F1C19"><span class="swatch" style="background:#2E2A26"></span>Charcoal</button>
+                <button class="preset-chip" data-primary="#2C3E5D" data-dark="#1E2A40"><span class="swatch" style="background:#2C3E5D"></span>Navy</button>
+                <button class="preset-chip" data-primary="#6B4A32" data-dark="#4E3423"><span class="swatch" style="background:#6B4A32"></span>Coffee Brown</button>
+            </div>
+
+            <div class="setup-label">3 · Pick a game to test</div>
+            <div class="game-grid">
+                <button class="game-card" data-game="wheel">
+                    <img src="https://i.ibb.co/KzzxHtQf/pngtree-hot-cappuccino-coffee-cup-with-latte-art-isolated-on-transparent-background-png-image-196075.webp" alt="Espresso" referrerpolicy="no-referrer" onerror="this.style.display='none'">
+                    <span class="gc-text">
+                        <span class="gc-name">Spin The Wheel</span>
+                        <span class="gc-hook">The wheel that turns a scan into a repeat visit</span>
+                    </span>
+                    <span class="gc-tier">Tier 2</span>
+                </button>
+                <button class="game-card" data-game="scratch">
+                    <img src="https://i.ibb.co/cPVqnwJ/pngtree-slice-of-pistachio-cheesecake-png-image-15962270.png" alt="Cheesecake" referrerpolicy="no-referrer" onerror="this.style.display='none'">
+                    <span class="gc-text">
+                        <span class="gc-name">Scratch &amp; Match</span>
+                        <span class="gc-hook">A scratch card customers actually want to play</span>
+                    </span>
+                    <span class="gc-tier">Tier 2</span>
+                </button>
+                <button class="game-card" data-game="persona">
+                    <img src="https://i.ibb.co/TDC1PTNX/pngtree-iced-matcha-latte-in-a-plastic-cup-png-image-16393408.png" alt="Matcha" referrerpolicy="no-referrer" onerror="this.style.display='none'">
+                    <span class="gc-text">
+                        <span class="gc-name">The Coffee Persona</span>
+                        <span class="gc-hook">3 questions. A persona. An email you can bring them back with.</span>
+                    </span>
+                    <span class="gc-tier">Tier 1</span>
+                </button>
+            </div>
+
+            <div class="setup-foot">
+                This is the real product, running live, in your colours.<br>
+                Play it like your customer would — that's the point.
+            </div>
+        </div>
+
+        <!-- ============ WHEEL GAME ============ -->
+        <div id="wheel-state" class="state">
+            <div class="back-row">
+                <button class="back-btn" data-back="setup">← Games</button>
+                <button class="back-btn" data-back="setup-reload">Change Colours</button>
+            </div>
+            <div class="cafe-banner"><span class="cafe-banner-kicker">Playing at</span><span class="cafe-banner-name">this cafe</span></div>
+            <div class="game-area" id="wheel-play">
+                <h2 class="game-title">Spin To Win</h2>
+                <p class="game-sub">Tap for a free treat</p>
+                <div class="wheel-container">
+                    <div class="wheel-pointer"></div>
+                    <div class="wheel" id="wheel"></div>
+                    <div class="wheel-hub"></div>
+                </div>
+                <button class="spin-btn" id="wheel-spin-btn">Spin</button>
+            </div>
+            <div class="game-area" id="wheel-gate" style="display:none">
+                <img class="gate-icon" id="wheel-gate-img" alt="Prize" referrerpolicy="no-referrer" onerror="this.style.display='none'">
+                <h2 class="gate-title" id="wheel-gate-title">You Won!</h2>
+                <p class="gate-sub">Enter your email to unlock your treat at <span id="wheel-cafe-name">the counter</span>.</p>
+                <div class="consent-row">
+                    <input type="checkbox" id="wheel-consent">
+                    <label for="wheel-consent">Email me my treat + occasional updates from <span class="cafe-name-placeholder">this cafe</span>.</label>
+                </div>
+                <input type="email" id="wheel-email" class="email-input" placeholder="Your email">
+                <div class="gate-error" id="wheel-error">Enter a valid email + tick the box</div>
+                <button class="gate-btn" id="wheel-unlock-btn">Unlock My Treat</button>
+                <div class="annotation gate-annotation">Demo — the email lands in your list. This is the product.</div>
+            </div>
+            <div class="game-area" id="wheel-result" style="display:none">
+                <h2 class="gate-title">Treat Unlocked</h2>
+                <p class="result-copy">Show this code at <span class="cafe-name-placeholder">the counter</span> to claim. Valid 7 days.</p>
+                <div class="code-box">
+                    <div class="code" id="wheel-final-code">XX-0000-XX</div>
+                    <div class="expiry" id="wheel-expiry">Valid for 7 days</div>
+                </div>
+                <div class="security-warning">Single-use code — verified at your counter.</div>
+                <div class="annotation footer-annotation">Every play = one customer you can bring back.</div>
+            </div>
+        </div>
+
+        <!-- ============ SCRATCH GAME ============ -->
+        <div id="scratch-state" class="state">
+            <div class="back-row">
+                <button class="back-btn" data-back="setup">← Games</button>
+                <button class="back-btn" data-back="setup-reload">Change Colours</button>
+            </div>
+            <div class="cafe-banner"><span class="cafe-banner-kicker">Playing at</span><span class="cafe-banner-name">this cafe</span></div>
+            <div class="game-area" id="scratch-play">
+                <h2 class="game-title">Scratch &amp; Match</h2>
+                <p class="game-sub">Find 3 to win</p>
+                <div class="tracker" id="scratch-tracker">
+                    <span>Find 3</span>
+                    <img id="scratch-target-img" alt="Target" referrerpolicy="no-referrer">
+                    <span id="scratch-count">Found: 0/3</span>
+                </div>
+                <div class="scratch-grid" id="scratch-grid"></div>
+            </div>
+            <div class="game-area" id="scratch-gate" style="display:none">
+                <img class="gate-icon" id="scratch-gate-img" alt="Prize" referrerpolicy="no-referrer" onerror="this.style.display='none'">
+                <h2 class="gate-title">You Matched 3!</h2>
+                <p class="gate-sub">Enter your email to unlock your treat at <span id="scratch-cafe-name">the counter</span>.</p>
+                <div class="consent-row">
+                    <input type="checkbox" id="scratch-consent">
+                    <label for="scratch-consent">Email me my treat + occasional updates from <span class="cafe-name-placeholder">this cafe</span>.</label>
+                </div>
+                <input type="email" id="scratch-email" class="email-input" placeholder="Your email">
+                <div class="gate-error" id="scratch-error">Enter a valid email + tick the box</div>
+                <button class="gate-btn" id="scratch-unlock-btn">Unlock My Treat</button>
+                <div class="annotation gate-annotation">Demo — the email lands in your list. This is the product.</div>
+            </div>
+            <div class="game-area" id="scratch-result" style="display:none">
+                <h2 class="gate-title">Treat Unlocked</h2>
+                <p class="result-copy">Show this code at <span class="cafe-name-placeholder">the counter</span> to claim. Valid 7 days.</p>
+                <div class="code-box">
+                    <div class="code" id="scratch-final-code">XX-0000-XX</div>
+                    <div class="expiry" id="scratch-expiry">Valid for 7 days</div>
+                </div>
+                <div class="security-warning">Single-use code — verified at your counter.</div>
+                <div class="annotation footer-annotation">Every play = one customer you can bring back.</div>
+            </div>
+        </div>
+
+        <!-- ============ PERSONA GAME ============ -->
+        <div id="persona-state" class="state">
+            <div class="back-row">
+                <button class="back-btn" data-back="setup">← Games</button>
+                <button class="back-btn" data-back="setup-reload">Change Colours</button>
+            </div>
+            <div class="cafe-banner"><span class="cafe-banner-kicker">Playing at</span><span class="cafe-banner-name">this cafe</span></div>
+            <div class="game-area" id="persona-play">
+                <h2 class="game-title">The Coffee Persona</h2>
+                <p class="game-sub">What your order says about you</p>
+                <div class="progress-track"><div class="progress-fill" id="persona-progress"></div></div>
+                <div class="question-meta" id="persona-meta">Question 1 of 3</div>
+                <div class="question-text" id="persona-question">—</div>
+                <div class="options-grid" id="persona-options"></div>
+            </div>
+            <div class="game-area" id="persona-gate" style="display:none">
+                <img class="gate-icon" id="persona-gate-img" alt="Persona" referrerpolicy="no-referrer" onerror="this.style.display='none'">
+                <p class="gate-sub" style="margin-bottom:4px">Your result</p>
+                <h2 class="gate-title" id="persona-gate-title">You're The Purist</h2>
+                <p class="gate-sub">Enter your email to unlock your full profile + 10% off at <span id="persona-cafe-name">the counter</span>.</p>
+                <div class="consent-row">
+                    <input type="checkbox" id="persona-consent">
+                    <label for="persona-consent">Email me my profile + occasional updates from <span class="cafe-name-placeholder">this cafe</span>.</label>
+                </div>
+                <input type="email" id="persona-email" class="email-input" placeholder="Your email">
+                <div class="gate-error" id="persona-error">Enter a valid email + tick the box</div>
+                <button class="gate-btn" id="persona-unlock-btn">Unlock My Profile</button>
+                <div class="annotation gate-annotation">Demo — the email lands in your list. This is the product.</div>
+            </div>
+            <div class="game-area" id="persona-result" style="display:none">
+                <img class="gate-icon" id="persona-result-img" alt="Persona" referrerpolicy="no-referrer" onerror="this.style.display='none'">
+                <h2 class="result-title" id="persona-result-title">The Purist</h2>
+                <p class="result-desc" id="persona-result-desc">—</p>
+                <div class="code-box">
+                    <div class="code" id="persona-final-code">XX-0000-XX</div>
+                    <div class="expiry" id="persona-expiry">Valid for 7 days</div>
+                </div>
+                <div class="security-warning">Single-use code — verified at your counter.</div>
+                <div class="annotation footer-annotation">Every play = one customer you can bring back.</div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // ================= Config + state =================
+        // In the LIVE product, the gate submits this payload to the cafe's webhook:
+        //   { cafe: CAFE_NAME, email, game, prize/persona, marketing_consent,
+        //     code, date: new Date().toISOString(), source: "Cinn Demo" }
+        // The demo simulates the send so demo plays never pollute a real list.
+
+        const PRIZES = [
+            { name: 'Espresso',    src: 'https://i.ibb.co/KzzxHtQf/pngtree-hot-cappuccino-coffee-cup-with-latte-art-isolated-on-transparent-background-png-image-196075.webp' },
+            { name: 'Matcha Latte',src: 'https://i.ibb.co/TDC1PTNX/pngtree-iced-matcha-latte-in-a-plastic-cup-png-image-16393408.png' },
+            { name: 'Cheesecake',  src: 'https://i.ibb.co/cPVqnwJ/pngtree-slice-of-pistachio-cheesecake-png-image-15962270.png' },
+            { name: 'Iced Coffee', src: 'https://i.ibb.co/0yznsCGP/pngtree-cold-brewed-iced-latte-coffee-on-plastic-cup-side-view-generative-png-image-10154258.png' },
+            { name: 'Croissant',   src: 'https://i.ibb.co/sdkNJv61/Gemini-Generated-Image-fssy3zfssy3zfssy-1.png' }
+        ];
+
+        let CAFE_NAME = '';
+        const state = { current: 'setup' };
+
+        // ================= Setup screen =================
+        const nameInput = document.getElementById('cafe-name-input');
+        const primaryInput = document.getElementById('primary-input');
+        const darkInput = document.getElementById('dark-input');
+        const contrastNote = document.getElementById('contrast-note');
+
+        // URL params: ?cafe=Brown%20%26%20Green&primary=%234a7a5e&dark=%233d6a52&game=wheel
+        (function readParams() {
+            const p = new URLSearchParams(location.search);
+            const cafe = p.get('cafe');
+            const primary = p.get('primary');
+            const dark = p.get('dark');
+            if (cafe) nameInput.value = cafe;
+            if (primary && /^#[0-9a-fA-F]{6}$/.test(primary)) primaryInput.value = primary;
+            if (dark && /^#[0-9a-fA-F]{6}$/.test(dark)) darkInput.value = dark;
+            applyColours();
+            if (cafe) updateMadeFor(cafe);
+            if (p.get('game') && ['wheel', 'scratch', 'persona'].includes(p.get('game'))) {
+                setTimeout(() => launchGame(p.get('game')), 300);
+            }
+        })();
+
+        function luminance(hex) {
+            const n = parseInt(hex.slice(1), 16);
+            const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+            return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+        }
+
+        function applyColours() {
+            document.documentElement.style.setProperty('--bg-green', primaryInput.value);
+            document.documentElement.style.setProperty('--dark-green', darkInput.value);
+            // Wheel slot separator lines — 20% of the primary colour (matches the original's rgba(74,122,94,0.2) when default)
+            const n = parseInt(primaryInput.value.slice(1), 16);
+            const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+            document.documentElement.style.setProperty('--slot-line', 'rgba(' + r + ', ' + g + ', ' + b + ', 0.2)');
+            contrastNote.classList.toggle('show', luminance(primaryInput.value) > 0.72);
+        }
+        primaryInput.addEventListener('input', applyColours);
+        darkInput.addEventListener('input', applyColours);
+
+        document.getElementById('presets').addEventListener('click', e => {
+            const chip = e.target.closest('.preset-chip');
+            if (!chip) return;
+            primaryInput.value = chip.dataset.primary;
+            darkInput.value = chip.dataset.dark;
+            applyColours();
+        });
+
+        nameInput.addEventListener('input', () => updateMadeFor(nameInput.value));
+
+        function updateMadeFor(name) {
+            const clean = name.trim();
+            document.getElementById('setup-made-for').textContent =
+                clean ? 'Made for ' + clean : 'Made for your cafe';
+        }
+
+        // ================= State machine =================
+        function showState(id) {
+            document.querySelectorAll('.state').forEach(s => s.classList.remove('active'));
+            document.getElementById(id + '-state').classList.add('active');
+            state.current = id;
+            window.scrollTo(0, 0);
+        }
+
+        document.querySelectorAll('[data-back]').forEach(btn => {
+            btn.addEventListener('click', () => showState('setup'));
+        });
+
+        document.querySelectorAll('.game-card').forEach(card => {
+            card.addEventListener('click', () => launchGame(card.dataset.game));
+        });
+
+        function launchGame(game) {
+            CAFE_NAME = nameInput.value.trim() || 'Your Cafe';
+            injectCafeName();
+            resetGame(game);
+            showState(game);
+            if (game === 'wheel') buildWheel();
+            if (game === 'scratch') setTimeout(buildScratch, 50);
+            if (game === 'persona') buildPersona();
+        }
+
+        function injectCafeName() {
+            document.querySelectorAll('.cafe-name-placeholder').forEach(el => el.textContent = CAFE_NAME);
+            document.querySelectorAll('.cafe-banner-name').forEach(el => el.textContent = CAFE_NAME);
+            ['wheel', 'scratch', 'persona'].forEach(g => {
+                const el = document.getElementById(g + '-cafe-name');
+                if (el) el.textContent = CAFE_NAME;
+            });
+        }
+
+        function resetGame(game) {
+            if (game === 'wheel') {
+                document.getElementById('wheel-play').style.display = '';
+                document.getElementById('wheel-gate').style.display = 'none';
+                document.getElementById('wheel-result').style.display = 'none';
+                const btn = document.getElementById('wheel-spin-btn');
+                btn.disabled = false; btn.textContent = 'Spin';
+            }
+            if (game === 'scratch') {
+                document.getElementById('scratch-play').style.display = '';
+                document.getElementById('scratch-gate').style.display = 'none';
+                document.getElementById('scratch-result').style.display = 'none';
+            }
+            if (game === 'persona') {
+                document.getElementById('persona-play').style.display = '';
+                document.getElementById('persona-gate').style.display = 'none';
+                document.getElementById('persona-result').style.display = 'none';
+            }
+        }
+
+        // ================= Reward code (canonical Cinn pattern) =================
+        function generateReward(gamePrefix) {
+            const prefix = (gamePrefix || CAFE_NAME.replace(/[^a-zA-Z]/g, '').substring(0, 2) || 'CI').toUpperCase();
+            const randomNum = Math.floor(1000 + Math.random() * 9000);
+            const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+            let suffix = '';
+            for (let i = 0; i < 2; i++) suffix += chars.charAt(Math.floor(Math.random() * chars.length));
+            const finalCode = prefix + '-' + randomNum + '-' + suffix;
+            const expireDay = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+            const formattedExpiry = expireDay.toLocaleDateString('en-GB', { month: 'short', day: 'numeric' });
+            return { finalCode, formattedExpiry };
+        }
+
+        // ================= Simulated webhook =================
+        function simulateSubmit(btn, done) {
+            const orig = btn.textContent;
+            btn.disabled = true; btn.textContent = 'Sending…';
+            setTimeout(() => { btn.disabled = false; btn.textContent = orig; done(); }, 700);
+        }
+
+        // ================= WHEEL =================
+        let wheelSpinning = false;
+        function buildWheel() {
+            const wheel = document.getElementById('wheel');
+            const numSlots = PRIZES.length;
+            const anglePerSlot = 360 / numSlots;
+            wheel.style.transition = 'none';
+            wheel.style.transform = 'rotate(0deg)';
+            wheel.innerHTML = '';
+            PRIZES.forEach((prize, index) => {
+                const slot = document.createElement('div');
+                slot.className = 'slot';
+                slot.style.transform = 'rotate(' + (index * anglePerSlot) + 'deg)';
+                slot.innerHTML = '<div class="slot-img-box"><img src="' + prize.src + '" alt="' + prize.name + '" referrerpolicy="no-referrer" onerror="this.style.display=\'none\'"></div>';
+                wheel.appendChild(slot);
+            });
+            void wheel.offsetWidth; // reflow so the next transition animates
+            wheel.style.transition = '';
+        }
+
+        document.getElementById('wheel-spin-btn').addEventListener('click', () => {
+            if (wheelSpinning) return;
+            wheelSpinning = true;
+            const btn = document.getElementById('wheel-spin-btn');
+            btn.disabled = true; btn.textContent = 'Spinning…';
+            const numSlots = PRIZES.length;
+            const anglePerSlot = 360 / numSlots;
+            const winningIndex = Math.floor(Math.random() * numSlots);
+            const wonPrize = PRIZES[winningIndex];
+            const targetRotation = (360 * 5) - (winningIndex * anglePerSlot + anglePerSlot / 2);
+            document.getElementById('wheel').style.transform = 'rotate(' + targetRotation + 'deg)';
+            setTimeout(() => {
+                document.getElementById('wheel-gate-img').src = wonPrize.src;
+                document.getElementById('wheel-gate-title').textContent = 'You Won A ' + wonPrize.name + '!';
+                document.getElementById('wheel-play').style.display = 'none';
+                document.getElementById('wheel-gate').style.display = '';
+                wheelSpinning = false;
+            }, 5500);
+        });
+
+        document.getElementById('wheel-unlock-btn').addEventListener('click', () => {
+            const email = document.getElementById('wheel-email').value;
+            const consent = document.getElementById('wheel-consent').checked;
+            const err = document.getElementById('wheel-error');
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !consent) { err.classList.add('show'); return; }
+            err.classList.remove('show');
+            simulateSubmit(document.getElementById('wheel-unlock-btn'), () => {
+                const { finalCode, formattedExpiry } = generateReward();
+                document.getElementById('wheel-final-code').textContent = finalCode;
+                document.getElementById('wheel-expiry').textContent = 'Valid for 7 days (expires ' + formattedExpiry + ')';
+                document.getElementById('wheel-gate').style.display = 'none';
+                document.getElementById('wheel-result').style.display = '';
+            });
+        });
+
+        // ================= SCRATCH =================
+        let scratchFound = 0;
+        function buildScratch() {
+            const grid = document.getElementById('scratch-grid');
+            grid.innerHTML = '';
+            scratchFound = 0;
+            document.getElementById('scratch-count').textContent = 'Found: 0/3';
+
+            const winningPrize = PRIZES[Math.floor(Math.random() * PRIZES.length)];
+            document.getElementById('scratch-target-img').src = winningPrize.src;
+
+            let panelImgs = [winningPrize, winningPrize, winningPrize];
+            while (panelImgs.length < 9) {
+                const decoy = PRIZES[Math.floor(Math.random() * PRIZES.length)];
+                if (decoy.name !== winningPrize.name) panelImgs.push(decoy);
+            }
+            panelImgs = panelImgs.sort(() => Math.random() - 0.5);
+
+            panelImgs.forEach((prize, i) => {
+                const panel = document.createElement('div');
+                panel.className = 'panel';
+                panel.innerHTML = '<img src="' + prize.src + '" alt="' + prize.name + '" referrerpolicy="no-referrer" onerror="this.style.display=\'none\'"><canvas class="scratch-canvas"></canvas>';
+                panel.dataset.prize = prize.name;
+                grid.appendChild(panel);
+                paintCover(panel.querySelector('canvas'));
+            });
+
+            grid.querySelectorAll('.panel').forEach(panel => attachScratch(panel, winningPrize.name));
+        }
+
+        function paintCover(canvas) {
+            // Cover colour reads the LIVE dark colour from the CSS var — customisation-proof
+            const dark = getComputedStyle(document.documentElement).getPropertyValue('--dark-green').trim() || '#3d6a52';
+            const rect = canvas.getBoundingClientRect();
+            canvas.width = rect.width; canvas.height = rect.height;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = dark;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+            ctx.lineWidth = 1;
+            for (let i = 0; i < canvas.width; i += 4) {
+                ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + 10, canvas.height); ctx.stroke();
+            }
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+            ctx.font = "600 12px 'Oswald', sans-serif";
+            ctx.textAlign = 'center';
+            ctx.fillText('SCRATCH', canvas.width / 2, canvas.height / 2 + 4);
+        }
+
+        function attachScratch(panel, winningName) {
+            const canvas = panel.querySelector('canvas');
+            const ctx = canvas.getContext('2d');
+            let scratched = 0, revealed = false;
+            const pos = e => {
+                const r = canvas.getBoundingClientRect();
+                const t = e.touches ? e.touches[0] : e;
+                return { x: (t.clientX - r.left) * (canvas.width / r.width), y: (t.clientY - r.top) * (canvas.height / r.height) };
+            };
+            const scratch = e => {
+                e.preventDefault();
+                if (revealed) return;
+                ctx.globalCompositeOperation = 'destination-out';
+                ctx.beginPath();
+                const p = pos(e);
+                ctx.arc(p.x, p.y, 18, 0, Math.PI * 2);
+                ctx.fill();
+                scratched++;
+                if (scratched > 6) reveal();
+            };
+            const reveal = () => {
+                if (revealed) return;
+                revealed = true;
+                canvas.style.opacity = '0';
+                canvas.style.pointerEvents = 'none';
+                if (panel.dataset.prize === winningName) {
+                    scratchFound++;
+                    document.getElementById('scratch-count').textContent = 'Found: ' + scratchFound + '/3';
+                    panel.querySelector('img').style.transform = 'scale(1.1)';
+                    if (scratchFound === 3) setTimeout(endScratch, 800);
+                }
+            };
+            canvas.addEventListener('mousemove', scratch);
+            canvas.addEventListener('touchmove', scratch, { passive: false });
+            canvas.addEventListener('click', reveal);
+        }
+
+        function endScratch() {
+            document.querySelectorAll('#scratch-grid canvas').forEach(c => { c.style.opacity = '0'; c.style.pointerEvents = 'none'; });
+            document.getElementById('scratch-gate-img').src = document.getElementById('scratch-target-img').src;
+            setTimeout(() => {
+                document.getElementById('scratch-play').style.display = 'none';
+                document.getElementById('scratch-gate').style.display = '';
+            }, 1000);
+        }
+
+        document.getElementById('scratch-unlock-btn').addEventListener('click', () => {
+            const email = document.getElementById('scratch-email').value;
+            const consent = document.getElementById('scratch-consent').checked;
+            const err = document.getElementById('scratch-error');
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !consent) { err.classList.add('show'); return; }
+            err.classList.remove('show');
+            simulateSubmit(document.getElementById('scratch-unlock-btn'), () => {
+                const { finalCode, formattedExpiry } = generateReward();
+                document.getElementById('scratch-final-code').textContent = finalCode;
+                document.getElementById('scratch-expiry').textContent = 'Valid for 7 days (expires ' + formattedExpiry + ')';
+                document.getElementById('scratch-gate').style.display = 'none';
+                document.getElementById('scratch-result').style.display = '';
+            });
+        });
+
+        // ================= PERSONA =================
+        const QUIZ = [
+            { q: "It's 7am. How do you take your coffee?", options: [
+                { text: 'Black, no sugar. Don\'t mess with it.', persona: 'purist' },
+                { text: 'Oat milk and a pump of vanilla.', persona: 'aesthete' },
+                { text: 'Over ice, regardless of the weather.', persona: 'maverick' } ]},
+            { q: 'When the barista calls your name, you are…', options: [
+                { text: 'Already at the end of the counter, watching the pour.', persona: 'purist' },
+                { text: 'Photographing the latte art. Obviously.', persona: 'aesthete' },
+                { text: 'Halfway out the door, cup in hand.', persona: 'maverick' } ]},
+            { q: "What's your stance on decaf?", options: [
+                { text: "What's my stance on skydiving without a parachute?", persona: 'purist' },
+                { text: 'Fine after 4pm. It\'s about the ritual.', persona: 'aesthete' },
+                { text: 'If it\'s on the menu, I\'ll try it once.', persona: 'maverick' } ]}
+        ];
+        const PERSONAS = {
+            purist:   { title: 'The Purist', img: 'https://i.ibb.co/KzzxHtQf/pngtree-hot-cappuccino-coffee-cup-with-latte-art-isolated-on-transparent-background-png-image-196075.webp',
+                        desc: 'Focused, driven, allergic to nonsense. You know exactly what you want and you want it in a proper cup.' },
+            aesthete: { title: 'The Aesthete', img: 'https://i.ibb.co/cPVqnwJ/pngtree-slice-of-pistachio-cheesecake-png-image-15962270.png',
+                        desc: 'Life is meant to be savoured — ideally somewhere with good light and better crockery. The treat is the point.' },
+            maverick: { title: 'The Maverick', img: 'https://i.ibb.co/TDC1PTNX/pngtree-iced-matcha-latte-in-a-plastic-cup-png-image-16393408.png',
+                        desc: 'Calm, cool, ordering the thing nobody else noticed on the menu. Rules are suggestions; the coffee is not.' }
+        };
+        let personaQ = 0, personaScores = {};
+
+        function buildPersona() {
+            personaQ = 0; personaScores = { purist: 0, aesthete: 0, maverick: 0 };
+            renderQuestion();
+        }
+        function renderQuestion() {
+            document.getElementById('persona-progress').style.width = ((personaQ / QUIZ.length) * 100) + '%';
+            document.getElementById('persona-meta').textContent = 'Question ' + (personaQ + 1) + ' of ' + QUIZ.length;
+            document.getElementById('persona-question').textContent = QUIZ[personaQ].q;
+            const opts = document.getElementById('persona-options');
+            opts.innerHTML = '';
+            QUIZ[personaQ].options.forEach(option => {
+                const btn = document.createElement('button');
+                btn.className = 'quiz-option';
+                btn.innerHTML = '<span>' + option.text + '</span><span class="arrow">→</span>';
+                btn.addEventListener('click', () => {
+                    opts.querySelectorAll('.quiz-option').forEach(b => b.classList.remove('selected'));
+                    btn.classList.add('selected');
+                    personaScores[option.persona]++;
+                    setTimeout(() => {
+                        personaQ++;
+                        if (personaQ < QUIZ.length) renderQuestion();
+                        else finishPersona();
+                    }, 400);
+                });
+                opts.appendChild(btn);
+            });
+        }
+        function finishPersona() {
+            document.getElementById('persona-progress').style.width = '100%';
+            let winner = 'purist', highest = 0;
+            for (const [k, v] of Object.entries(personaScores)) if (v > highest) { highest = v; winner = k; }
+            const p = PERSONAS[winner];
+            document.getElementById('persona-gate-img').src = p.img;
+            document.getElementById('persona-gate-title').textContent = "You're " + p.title;
+            document.getElementById('persona-play').style.display = 'none';
+            document.getElementById('persona-gate').style.display = '';
+            window._demoPersona = winner;
+        }
+
+        document.getElementById('persona-unlock-btn').addEventListener('click', () => {
+            const email = document.getElementById('persona-email').value;
+            const consent = document.getElementById('persona-consent').checked;
+            const err = document.getElementById('persona-error');
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !consent) { err.classList.add('show'); return; }
+            err.classList.remove('show');
+            simulateSubmit(document.getElementById('persona-unlock-btn'), () => {
+                const p = PERSONAS[window._demoPersona || 'purist'];
+                document.getElementById('persona-result-img').src = p.img;
+                document.getElementById('persona-result-title').textContent = p.title;
+                document.getElementById('persona-result-desc').textContent = p.desc;
+                const { finalCode, formattedExpiry } = generateReward('PE');
+                document.getElementById('persona-final-code').textContent = finalCode;
+                document.getElementById('persona-expiry').textContent = 'Valid for 7 days (expires ' + formattedExpiry + ')';
+                document.getElementById('persona-gate').style.display = 'none';
+                document.getElementById('persona-result').style.display = '';
+            });
+        });
+    </script>
+</body>
+</html>
